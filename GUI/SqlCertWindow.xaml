@@ -1,0 +1,283 @@
+<Window xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+        xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+        Title="SqlCertTools - SQL Server TLS certificate and SPN"
+        Width="1250" Height="880" MinWidth="900" MinHeight="620"
+        WindowStartupLocation="CenterScreen" FontFamily="Segoe UI" FontSize="12">
+    <Window.Resources>
+        <Style x:Key="StatusRow" TargetType="DataGridRow">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Status}" Value="Missing">
+                    <Setter Property="Foreground" Value="#C00000"/>
+                    <Setter Property="Background" Value="#FDECEC"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Mismatch">
+                    <Setter Property="Foreground" Value="#C00000"/>
+                    <Setter Property="Background" Value="#FDECEC"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Differs">
+                    <Setter Property="Foreground" Value="#7A5C00"/>
+                    <Setter Property="Background" Value="#FFF6C8"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Expired">
+                    <Setter Property="Foreground" Value="#C00000"/>
+                    <Setter Property="Background" Value="#FDECEC"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Expiring">
+                    <Setter Property="Foreground" Value="#7A5C00"/>
+                    <Setter Property="Background" Value="#FFF6C8"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Error">
+                    <Setter Property="Foreground" Value="#C00000"/>
+                    <Setter Property="Background" Value="#FFF4E5"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Blocked">
+                    <Setter Property="Foreground" Value="#B35C00"/>
+                    <Setter Property="Background" Value="#FFF4E5"/>
+                    <Setter Property="FontWeight" Value="Bold"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Warning">
+                    <Setter Property="Foreground" Value="#B35C00"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Present">
+                    <Setter Property="Foreground" Value="#1B7F2A"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="OK">
+                    <Setter Property="Foreground" Value="#1B7F2A"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Not expected">
+                    <Setter Property="Foreground" Value="#707070"/>
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Status}" Value="Not in defaults">
+                    <Setter Property="Foreground" Value="#707070"/>
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+        <!-- Detail columns: wrap long text (e.g. error messages) inside the star-sized column instead of
+             widening the grid. -->
+        <Style x:Key="WrapCell" TargetType="TextBlock">
+            <Setter Property="TextWrapping" Value="Wrap"/>
+            <Setter Property="VerticalAlignment" Value="Top"/>
+        </Style>
+        <Style TargetType="DataGrid">
+            <Setter Property="AutoGenerateColumns" Value="False"/>
+            <Setter Property="IsReadOnly" Value="True"/>
+            <Setter Property="CanUserAddRows" Value="False"/>
+            <Setter Property="HeadersVisibility" Value="Column"/>
+            <Setter Property="GridLinesVisibility" Value="Horizontal"/>
+            <Setter Property="HorizontalGridLinesBrush" Value="#E3E3E3"/>
+            <Setter Property="SelectionMode" Value="Extended"/>
+            <Setter Property="ClipboardCopyMode" Value="IncludeHeader"/>
+            <Setter Property="RowStyle" Value="{StaticResource StatusRow}"/>
+            <Setter Property="BorderBrush" Value="#C8C8C8"/>
+        </Style>
+        <Style TargetType="Button">
+            <Setter Property="Padding" Value="12,4"/>
+            <Setter Property="Margin" Value="0,0,8,0"/>
+            <Setter Property="MinWidth" Value="110"/>
+        </Style>
+        <Style TargetType="TextBox">
+            <Setter Property="Padding" Value="3,2"/>
+            <Setter Property="VerticalContentAlignment" Value="Center"/>
+        </Style>
+    </Window.Resources>
+
+    <Grid Margin="10">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="*" MinHeight="160"/>
+            <RowDefinition Height="Auto"/>
+            <RowDefinition Height="170" MinHeight="60"/>
+            <RowDefinition Height="Auto"/>
+        </Grid.RowDefinitions>
+
+        <!-- Input -->
+        <Grid Grid.Row="0" Margin="0,0,0,6">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230"/>
+                <ColumnDefinition Width="320"/>
+                <ColumnDefinition Width="Auto"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <TextBlock Grid.Column="0" Text="Server, cluster or AG listener name:" VerticalAlignment="Center"/>
+            <TextBox Grid.Column="1" Name="tbName" Height="26" Margin="0,0,8,0"/>
+            <Button Grid.Column="2" Name="btnCheck" Content="Check" Margin="0"/>
+            <Button Grid.Column="3" Name="btnCancel" Content="Cancel" IsEnabled="False" HorizontalAlignment="Left" Margin="8,0,0,0"
+                    ToolTip="Stop the running check or action. If it doesn't stop within 5 s, it is abandoned and the GUI continues."/>
+        </Grid>
+
+        <Grid Grid.Row="1" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="230"/>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="Auto"/>
+            </Grid.ColumnDefinitions>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto"/>  <!-- extra SANs -->
+                <RowDefinition Height="Auto"/>  <!-- extra SAN description -->
+                <RowDefinition Height="Auto"/>  <!-- SSAS aliases -->
+                <RowDefinition Height="Auto"/>  <!-- SSAS alias description -->
+                <RowDefinition Height="Auto"/>  <!-- not applied -->
+            </Grid.RowDefinitions>
+            <TextBlock Grid.Column="0" Text="Extra SANs (comma separated):" VerticalAlignment="Top" Margin="0,5,0,0"/>
+            <TextBox Grid.Column="1" Name="tbExtraSan" MinHeight="26" MaxHeight="90"
+                     TextWrapping="Wrap" AcceptsReturn="False" VerticalContentAlignment="Top"
+                     VerticalScrollBarVisibility="Auto" Margin="0,0,8,0"/>
+            <Button Grid.Column="2" Grid.RowSpan="3" Name="btnApplyExtra" Content="Apply" IsEnabled="False" VerticalAlignment="Top" Margin="0"
+                    ToolTip="Re-evaluate SANs and SPNs with the extra SANs and SSAS aliases (Enter)"/>
+            <TextBlock Grid.Row="1" Grid.Column="1" Name="tbPort" Foreground="#707070" TextWrapping="Wrap" Margin="2,2,8,0"/>
+            <!-- SSAS alias rows: collapsed until a check finds SSAS (Update-SqlUiSsasBox) -->
+            <TextBlock Grid.Row="2" Grid.Column="0" Name="tbSsasAliasLabel" Visibility="Collapsed" Text="SSAS DNS aliases (comma separated):" VerticalAlignment="Top" Margin="0,9,0,0"/>
+            <TextBox Grid.Row="2" Grid.Column="1" Name="tbSsasAlias" Visibility="Collapsed" MinHeight="26" MaxHeight="90" Margin="0,4,8,0"
+                     TextWrapping="Wrap" AcceptsReturn="False" VerticalContentAlignment="Top" VerticalScrollBarVisibility="Auto"
+                     ToolTip="DNS aliases clients use to reach SSAS on this server. Each gets the SSAS SPNs (and SQL Server Browser SPNs for named instances). Not added to the certificate."/>
+            <TextBlock Grid.Row="3" Grid.Column="1" Name="tbSsasHelp" Visibility="Collapsed" Foreground="#707070" TextWrapping="Wrap" Margin="2,2,8,0"/>
+            <TextBlock Grid.Row="4" Grid.Column="1" Name="tbExtraPending" Foreground="#B35C00" FontWeight="Bold" Margin="2,2,0,0" Visibility="Collapsed"
+                       Text="Not applied - press Apply or Enter. Actions are disabled until then."/>
+        </Grid>
+
+        <!-- Topology and warnings -->
+        <Grid Grid.Row="2" Margin="0,0,0,8">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*"/>
+                <ColumnDefinition Width="*"/>
+            </Grid.ColumnDefinitions>
+            <GroupBox Grid.Column="0" Header="Topology" Margin="0,0,6,0">
+                <!-- Read-only TextBox styled as plain text, so the topology can be selected and copied
+                     (mouse, Ctrl+A / Ctrl+C, right-click Copy). It scrolls by itself. -->
+                <TextBox Name="tbTopology" FontFamily="Consolas" Margin="0" Padding="2" MinHeight="60" MaxHeight="130"
+                         IsReadOnly="True" IsReadOnlyCaretVisible="False" BorderThickness="0" Background="Transparent" VerticalContentAlignment="Top"
+                         TextWrapping="NoWrap" VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Auto"/>
+            </GroupBox>
+            <GroupBox Grid.Column="1" Header="Warnings">
+                <ScrollViewer MaxHeight="130" VerticalScrollBarVisibility="Auto">
+                    <TextBlock Name="tbWarnings" TextWrapping="Wrap" Margin="4" MinHeight="60"/>
+                </ScrollViewer>
+            </GroupBox>
+        </Grid>
+
+        <!-- Actions -->
+        <StackPanel Grid.Row="3" Orientation="Horizontal" Margin="0,0,0,8">
+            <Button Name="btnCreateSpn" Content="Create SPNs" IsEnabled="False"
+                    ToolTip="Adds missing default SPNs and SPNs for extra SANs to the Engine service account"/>
+            <Button Name="btnRemoveSpn" Content="Remove SPNs" IsEnabled="False"
+                    ToolTip="Removes the SPNs checked in the Remove column on the SPNs tab"/>
+            <Button Name="btnCopySpn" Content="Copy SPN commands" IsEnabled="False"
+                    ToolTip="Copies setspn -S (missing) and setspn -D (checked for removal) commands to the clipboard"/>
+            <Button Name="btnCert" Content="Request and import certificate" IsEnabled="False" Margin="16,0,8,0"/>
+            <CheckBox Name="cbUseInSqlServer" Content="Use in SQL Server + force encryption" VerticalAlignment="Center" Margin="4,0,12,0"
+                      ToolTip="Checked: configure the new certificate in SQL Server and enable force encryption. Unchecked: import only and grant the Engine account read on the private key; SQL Server keeps its current certificate."/>
+            <CheckBox Name="cbRestart" Content="Restart Engine service" VerticalAlignment="Center" Margin="0,0,12,0"
+                      ToolTip="Standalone: restart. AG cluster: rolling restart with planned failovers, one server at a time. FCI: not restarted."/>
+            <CheckBox Name="cbRemoveOld" Content="Remove old certificate" VerticalAlignment="Center" IsEnabled="False"/>
+        </StackPanel>
+
+        <!-- Results -->
+        <TabControl Grid.Row="4">
+            <TabItem Name="tabNodes" Header="Servers">
+                <DataGrid Name="dgNodes">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Server" Binding="{Binding Server}"/>
+                        <DataGridTextColumn Header="FQDN" Binding="{Binding Fqdn}"/>
+                        <DataGridTextColumn Header="Engine account" Binding="{Binding ServiceAccount}"/>
+                        <DataGridTextColumn Header="Service" Binding="{Binding ServiceState}"/>
+                        <DataGridTextColumn Header="Certificate subject" Binding="{Binding Subject}"/>
+                        <DataGridTextColumn Header="Thumbprint" Binding="{Binding Thumbprint}"/>
+                        <DataGridTextColumn Header="Expires" Binding="{Binding Expires}"/>
+                        <DataGridTextColumn Header="Force enc." Binding="{Binding ForceEncryption}"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}"/>
+                        <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*" MinWidth="200" ElementStyle="{StaticResource WrapCell}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+            <TabItem Name="tabSan" Header="Subject &amp; SANs">
+                <DataGrid Name="dgSan">
+                    <DataGrid.Columns>
+                        <DataGridTextColumn Header="Server" Binding="{Binding Server}"/>
+                        <DataGridTextColumn Header="Kind" Binding="{Binding Kind}"/>
+                        <DataGridTextColumn Header="Name" Binding="{Binding Name}" MinWidth="260"/>
+                        <DataGridTextColumn Header="Source" Binding="{Binding Source}"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}"/>
+                        <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*" MinWidth="200" ElementStyle="{StaticResource WrapCell}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+            <TabItem Name="tabSpn" Header="SPNs">
+                <DataGrid Name="dgSpn" EnableRowVirtualization="False">
+                    <DataGrid.Columns>
+                        <DataGridTemplateColumn Header="Remove">
+                            <DataGridTemplateColumn.CellTemplate>
+                                <DataTemplate>
+                                    <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                              IsChecked="{Binding Remove, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                              IsEnabled="{Binding CanRemove}"
+                                              ToolTip="Mark this SPN for Remove SPNs / Copy SPN commands"/>
+                                </DataTemplate>
+                            </DataGridTemplateColumn.CellTemplate>
+                        </DataGridTemplateColumn>
+                        <DataGridTextColumn Header="Account" Binding="{Binding Account}"/>
+                        <DataGridTextColumn Header="SPN" Binding="{Binding Spn}" MinWidth="320"/>
+                        <DataGridTextColumn Header="Source" Binding="{Binding Source}"/>
+                        <DataGridTextColumn Header="Status" Binding="{Binding Status}"/>
+                        <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*" MinWidth="200" ElementStyle="{StaticResource WrapCell}"/>
+                    </DataGrid.Columns>
+                </DataGrid>
+            </TabItem>
+            <TabItem Name="tabStore" Header="Computer store">
+                <DockPanel>
+                    <StackPanel DockPanel.Dock="Top" Orientation="Horizontal" Margin="0,4,0,4">
+                        <Button Name="btnRemoveCert" Content="Remove selected certificates" IsEnabled="False"
+                                ToolTip="Removes the certificates checked in the Remove column, with their private keys, from LocalMachine\My on their server"/>
+                        <TextBlock Foreground="#707070" VerticalAlignment="Center" Margin="4,0,0,0" TextWrapping="Wrap"
+                                   Text="LocalMachine\My on every server. Certificates a SQL Server instance is configured with, or loaded at startup, can't be selected."/>
+                    </StackPanel>
+                    <DataGrid Name="dgStore" EnableRowVirtualization="False">
+                        <DataGrid.Columns>
+                            <DataGridTemplateColumn Header="Remove">
+                                <DataGridTemplateColumn.CellTemplate>
+                                    <DataTemplate>
+                                        <CheckBox HorizontalAlignment="Center" VerticalAlignment="Center"
+                                                  IsChecked="{Binding Remove, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                                  IsEnabled="{Binding CanRemove}"
+                                                  ToolTip="Mark this certificate for Remove selected certificates"/>
+                                    </DataTemplate>
+                                </DataGridTemplateColumn.CellTemplate>
+                            </DataGridTemplateColumn>
+                            <DataGridTextColumn Header="Server" Binding="{Binding Server}"/>
+                            <DataGridTextColumn Header="Status" Binding="{Binding Status}"/>
+                            <DataGridTextColumn Header="Subject" Binding="{Binding Subject}" MaxWidth="320"/>
+                            <DataGridTextColumn Header="DNS names" Binding="{Binding DnsNames}" MaxWidth="320"/>
+                            <DataGridTextColumn Header="Issuer" Binding="{Binding Issuer}"/>
+                            <DataGridTextColumn Header="Template" Binding="{Binding Template}"/>
+                            <DataGridTextColumn Header="Expires" Binding="{Binding Expires}"/>
+                            <DataGridTextColumn Header="Key" Binding="{Binding Key}"/>
+                            <DataGridTextColumn Header="Used by" Binding="{Binding UsedBy}"/>
+                            <DataGridTextColumn Header="Thumbprint" Binding="{Binding Thumbprint}"/>
+                            <DataGridTextColumn Header="Detail" Binding="{Binding Detail}" Width="*" MinWidth="200" ElementStyle="{StaticResource WrapCell}"/>
+                        </DataGrid.Columns>
+                    </DataGrid>
+                </DockPanel>
+            </TabItem>
+        </TabControl>
+
+        <!-- Visible drag handle between results and log -->
+        <GridSplitter Grid.Row="5" Height="7" HorizontalAlignment="Stretch" VerticalAlignment="Center"
+                      ResizeDirection="Rows" ResizeBehavior="PreviousAndNext" Cursor="SizeNS"
+                      Background="#C8C8C8" Margin="0,4" ToolTip="Drag to resize"/>
+
+        <!-- Log: wraps at the window edge; each entry is a paragraph with a hanging indent (set in code)
+             so wrapped lines start under the message, not under the time. -->
+        <RichTextBox Grid.Row="6" Name="tbLog" IsReadOnly="True" IsReadOnlyCaretVisible="False"
+                     FontFamily="Consolas" Background="#F5F5F5"
+                     VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
+            <FlowDocument PagePadding="4,2"/>
+        </RichTextBox>
+
+        <TextBlock Grid.Row="7" Name="tbStatus" Text="Starting..." Foreground="#505050" Margin="2,6,0,0"/>
+    </Grid>
+</Window>
